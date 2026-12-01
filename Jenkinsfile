@@ -18,10 +18,38 @@ pipeline {
             }
         }
 
+        stage('JUnit Tests') {
+            steps {
+                dir('backend') {
+                    sh 'mvn clean test'
+                }
+            }
+            post {
+                always {
+                    junit testResults: 'backend/target/surefire-reports/*.xml',
+                          allowEmptyResults: false
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn sonar:sonar \
+                              -Dsonar.projectKey=DevOps-AppGestionDesProjets \
+                              -Dsonar.projectName=DevOps-AppGestionDesProjets
+                        '''
+                    }
+                }
+            }
+        }
+
         stage('Build Maven') {
             steps {
                 dir('backend') {
-                    sh 'mvn clean package -DskipTests'
+                    sh 'mvn package -DskipTests'
                 }
             }
         }
@@ -53,7 +81,6 @@ pipeline {
                           --password-stdin
 
                         docker push meriem0014/backend-app:latest
-
                         docker logout
                     '''
                 }
@@ -116,7 +143,6 @@ pipeline {
                           --password-stdin
 
                         docker pull meriem0014/backend-app:latest
-
                         docker rm -f backend-app || true
 
                         docker run -d \
@@ -144,6 +170,9 @@ pipeline {
                     echo "Backend logs:"
                     sleep 10
                     docker logs --tail 50 backend-app
+
+                    echo "Testing API:"
+                    curl --fail http://localhost:8080/entreprise/all
                 '''
             }
         }
@@ -151,12 +180,10 @@ pipeline {
 
     post {
         success {
-            echo 'CD Pipeline completed successfully!'
+            echo 'CI/CD Pipeline completed successfully!'
         }
-
         failure {
-            echo 'CD Pipeline failed. Check the stage logs.'
+            echo 'CI/CD Pipeline failed. Check the stage logs.'
         }
     }
 }
-
