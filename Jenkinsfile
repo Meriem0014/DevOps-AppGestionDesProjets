@@ -32,19 +32,19 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
-            steps {
-                dir('backend') {
-                    withSonarQubeEnv('SonarQube') {
-                        sh '''
-                            mvn sonar:sonar \
-                              -Dsonar.projectKey=DevOps-AppGestionDesProjets \
-                              -Dsonar.projectName=DevOps-AppGestionDesProjets
-                        '''
-                    }
-                }
+       stage('SonarQube Analysis') {
+    steps {
+        dir('backend') {
+            withSonarQubeEnv('SonarQube') {
+                sh '''
+                    mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+                      -Dsonar.projectKey=DevOps-AppGestionDesProjets \
+                      -Dsonar.projectName=DevOps-AppGestionDesProjets
+                '''
             }
         }
+    }
+}
 
         stage('Build Maven') {
             steps {
