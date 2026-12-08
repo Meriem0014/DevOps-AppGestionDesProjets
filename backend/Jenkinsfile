@@ -89,14 +89,15 @@ stage('SonarQube Analysis') {
 
 stage('Deploy with Docker Compose') {
     steps {
-        sh '''
-            docker compose down || true
-            docker rm -f backend-app mysql || true
-            docker compose up -d
-        '''
+        dir('backend') {
+            sh '''
+                docker compose down || true
+                docker rm -f backend-app mysql || true
+                docker compose up -d
+            '''
+        }
     }
 }
-
         stage('Verify Deployment') {
             steps {
                 sh '''
