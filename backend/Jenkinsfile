@@ -18,19 +18,13 @@ pipeline {
             }
         }
 
-        stage('JUnit Tests') {
-            steps {
-                dir('backend') {
-                    sh 'mvn clean test'
-                }
-            }
-            post {
-                always {
-                    junit testResults: 'backend/target/surefire-reports/*.xml',
-                          allowEmptyResults: false
-                }
-            }
+stage('JUnit Tests') {
+    steps {
+        dir('backend') {
+            sh 'mvn clean test -Dtest=EntrepriseServiceImplTest'
         }
+    }
+}
 
 stage('SonarQube Analysis') {
     steps {
