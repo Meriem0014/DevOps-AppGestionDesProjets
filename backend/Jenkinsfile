@@ -1,0 +1,125 @@
+
+pipeline {
+    agent any
+
+    environment {
+        DOCKERHUB_USER = 'meriem0014'
+        IMAGE_NAME = 'backend-app'
+        IMAGE_TAG = 'latest'
+        DOCKER_NETWORK = 'backend-network'
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                git branch: 'main',
+                    url: 'https://github.com/Meriem0014/DevOps-AppGestionDesProjets.git'
+            }
+        }
+
+        stage('JUnit Tests') {
+            steps {
+                dir('backend') {
+                    sh 'mvn clean test'
+                }
+            }
+            post {
+                always {
+                    junit testResults: 'backend/target/surefire-reports/*.xml',
+                          allowEmptyResults: false
+                }
+            }
+        }
+
+stage('SonarQube Analysis') {
+    steps {
+        dir('backend') {
+            withSonarQubeEnv('SonarQube') {
+                sh '''
+                    mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
+                      -Dsonar.projectKey=DevOps-AppGestionDesProjets \
+                      -Dsonar.projectName=DevOps-AppGestionDesProjets \
+                      -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                '''
+            }
+        }
+    }
+}
+        stage('Build Maven') {
+            steps {
+                dir('backend') {
+                    sh 'mvn package -DskipTests'
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                dir('backend') {
+                    sh '''
+                        docker build \
+                          -t backend-app:latest \
+                          -t meriem0014/backend-app:latest .
+                    '''
+                }
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$DOCKER_TOKEN" | docker login \
+                          -u "$DOCKER_USER" \
+                          --password-stdin
+
+                        docker push meriem0014/backend-app:latest
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+stage('Deploy with Docker Compose') {
+    steps {
+        sh '''
+            docker compose down || true
+            docker rm -f backend-app mysql || true
+            docker compose up -d
+        '''
+    }
+}
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    echo "Running containers:"
+                    docker ps
+
+                    echo "Backend logs:"
+                    sleep 10
+                    docker logs --tail 50 backend-app
+
+                    echo "Testing API:"
+                    curl --fail http://localhost:8080/entreprise/all
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CI/CD Pipeline completed successfully!'
+        }
+        failure {
+            echo 'CI/CD Pipeline failed. Check the stage logs.'
+        }
+    }
+}
